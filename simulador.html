@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Simulador de Circuitos Digitais</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050810;
+    --panel: #0a0f1e;
+    --border: #1a2a4a;
+    --accent: #00d4ff;
+    --accent2: #ff3c6e;
+    --green: #00ff88;
+    --yellow: #ffd600;
+    --text: #c8d8f0;
+    --dim: #3a4a6a;
+    --high: #ff4444;
+    --low: #1144ff;
+    --seg-on: #ff2200;
+    --seg-off: #1a0800;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Scanline overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.08) 2px, rgba(0,0,0,0.08) 4px);
+    pointer-events: none;
+    z-index: 1000;
+  }
+
+  header {
+    text-align: center;
+    padding: 28px 20px 10px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, #0a1428 0%, var(--bg) 100%);
+  }
+
+  header h1 {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(18px, 4vw, 32px);
+    font-weight: 900;
+    letter-spacing: 6px;
+    color: var(--accent);
+    text-shadow: 0 0 20px var(--accent), 0 0 60px rgba(0,212,255,0.3);
+    animation: flicker 6s infinite;
+  }
+
+  @keyframes flicker {
+    0%,94%,96%,98%,100% { opacity: 1; }
+    95%,97% { opacity: 0.7; }
+  }
+
+  header p {
+    margin-top: 4px;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--dim);
+    text-transform: uppercase;
+  }
+
+  /* TABS */
+  .tabs {
+    display: flex;
+    border-bottom: 2px solid var(--border);
+    background: var(--panel);
+    overflow-x: auto;
+  }
+
+  .tab {
+    padding: 14px 22px;
+    cursor: pointer;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--dim);
+    border-bottom: 3px solid transparent;
+    transition: all 0.2s;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .tab:hover { color: var(--text); background: rgba(0,212,255,0.04); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); background: rgba(0,212,255,0.06); }
+
+  /* PAGES */
+  .page { display: none; padding: 30px 20px; max-width: 900px; margin: 0 auto; }
+  .page.active { display: block; }
+
+  /* SECTION TITLE */
+  .sec-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 13px;
+    letter-spacing: 4px;
+    color: var(--accent);
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .sec-title::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--border), transparent); }
+
+  /* ======== PAGE 1: PORTAS ======== */
+  .gate-selector {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 28px;
+  }
+
+  .gate-btn {
+    padding: 10px 18px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--dim);
+    font-family: 'Orbitron', sans-serif;
+    font-size: 12px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: all 0.18s;
+  }
+
+  .gate-btn:hover { border-color: var(--accent); color: var(--text); }
+  .gate-btn.active { background: rgba(0,212,255,0.12); border-color: var(--accent); color: var(--accent); box-shadow: 0 0 12px rgba(0,212,255,0.2); }
+
+  .gate-area {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 30px;
+    align-items: flex-start;
+  }
+
+  .gate-svg-wrap {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    flex: 1;
+    min-width: 280px;
+  }
+
+  .gate-svg-wrap svg { display: block; margin: 0 auto; }
+
+  .gate-controls {
+    flex: 1;
+    min-width: 200px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .input-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 14px;
+  }
+
+  .input-label {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 12px;
+    letter-spacing: 2px;
+    width: 60px;
+  }
+
+  .toggle-btn {
+    width: 60px;
+    height: 34px;
+    background: var(--panel);
+    border: 2px solid var(--dim);
+    color: var(--dim);
+    font-family: 'Orbitron', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: all 0.15s;
+  }
+
+  .toggle-btn.on {
+    background: rgba(255,68,68,0.15);
+    border-color: var(--high);
+    color: var(--high);
+    box-shadow: 0 0 10px rgba(255,68,68,0.3);
+  }
+
+  .toggle-btn.off {
+    background: rgba(17,68,255,0.12);
+    border-color: var(--low);
+    color: #6688ff;
+    box-shadow: 0 0 10px rgba(17,68,255,0.2);
+  }
+
+  .result-display {
+    margin-top: 8px;
+    padding: 16px;
+    background: #020408;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    text-align: center;
+  }
+
+  .result-display .label {
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--dim);
+    margin-bottom: 6px;
+  }
+
+  .result-display .value {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 36px;
+    font-weight: 900;
+    transition: all 0.2s;
+  }
+
+  .value.v1 { color: var(--high); text-shadow: 0 0 20px var(--high); }
+  .value.v0 { color: #4466ff; text-shadow: 0 0 20px rgba(68,102,255,0.6); }
+  .value.vn { color: var(--dim); }
+
+  .gate-desc {
+    font-size: 12px;
+    color: var(--dim);
+    line-height: 1.7;
+    border-top: 1px solid var(--border);
+    padding-top: 14px;
+  }
+
+  .calc-btn {
+    width: 100%;
+    padding: 14px;
+    background: linear-gradient(135deg, rgba(0,212,255,0.15), rgba(0,212,255,0.05));
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-family: 'Orbitron', sans-serif;
+    font-size: 13px;
+    letter-spacing: 3px;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: all 0.2s;
+  }
+
+  .calc-btn:hover {
+    background: rgba(0,212,255,0.25);
+    box-shadow: 0 0 20px rgba(0,212,255,0.3);
+  }
+
+  /* ======== CIRCUITS ======== */
+  .circuit-wrap {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 24px;
+    margin-bottom: 24px;
+  }
+
+  .circuit-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--yellow);
+    margin-bottom: 16px;
+  }
+
+  .circuit-layout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    align-items: center;
+  }
+
+  .circ-inputs {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .circ-input-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+  }
+
+  .circ-label {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 11px;
+    letter-spacing: 1px;
+    width: 30px;
+    text-align: right;
+  }
+
+  .circ-svg { flex: 1; min-width: 260px; }
+
+  .circ-out {
+    min-width: 100px;
+    text-align: center;
+    padding: 14px;
+    background: #020408;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+
+  .circ-out .lbl { font-size: 10px; letter-spacing: 2px; color: var(--dim); }
+  .circ-out .val {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 30px;
+    font-weight: 900;
+    margin-top: 4px;
+    transition: all 0.2s;
+  }
+
+  .circ-calc {
+    margin-top: 16px;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  /* ======== 7-SEG ======== */
+  .seg-layout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px;
+    align-items: flex-start;
+  }
+
+  .seg-inputs {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+
+  .seg-display-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .seg-svg-container {
+    background: #0a0500;
+    border: 2px solid #2a1500;
+    border-radius: 8px;
+    padding: 20px 24px;
+  }
+
+  .seg {
+    transition: fill 0.15s, filter 0.15s;
+  }
+
+  .seg.on {
+    fill: var(--seg-on);
+    filter: drop-shadow(0 0 6px var(--seg-on));
+  }
+
+  .seg.off { fill: var(--seg-off); filter: none; }
+
+  .seg-outputs {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    font-size: 13px;
+  }
+
+  .seg-out-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .seg-out-item .name {
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--dim);
+  }
+
+  .seg-out-item .val {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    transition: all 0.15s;
+  }
+
+  .truth-table {
+    margin-top: 20px;
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  .truth-table th {
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    font-family: 'Orbitron', sans-serif;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--accent);
+    background: rgba(0,212,255,0.05);
+    text-align: center;
+  }
+
+  .truth-table td {
+    padding: 7px 12px;
+    border: 1px solid var(--border);
+    text-align: center;
+    color: var(--dim);
+  }
+
+  .truth-table tr.current-row td {
+    background: rgba(0,212,255,0.08);
+    color: var(--text);
+    font-weight: bold;
+  }
+
+  .wire { transition: stroke 0.15s; }
+  .wire-h { stroke: #ff4444; }
+  .wire-l { stroke: #4466ff; }
+  .wire-n { stroke: #3a4a6a; }
+
+  @media (max-width: 600px) {
+    .gate-area, .circuit-layout, .seg-layout { flex-direction: column; }
+    .gate-svg-wrap svg { width: 100%; height: auto; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>◈ DIGITAL LOGIC SIMULATOR ◈</h1>
+  <p>Faculdade de Tecnologia SENAI Joinville · Fundamentos de Eletroeletrônica</p>
+</header>
+
+<div class="tabs">
+  <div class="tab active" onclick="goTab(0)">⬡ PORTAS LÓGICAS</div>
+  <div class="tab" onclick="goTab(1)">⬡ CIRCUITO 1</div>
+  <div class="tab" onclick="goTab(2)">⬡ CIRCUITO 2</div>
+  <div class="tab" onclick="goTab(3)">⬡ DISPLAY 7-SEG</div>
+</div>
+
+<!-- ============ PAGE 1: PORTAS ============ -->
+<div class="page active" id="page0">
+  <div class="sec-title">SIMULADOR DE PORTAS LÓGICAS</div>
+
+  <div class="gate-selector" id="gateBtns">
+    <button class="gate-btn active" onclick="selectGate('AND',this)">AND</button>
+    <button class="gate-btn" onclick="selectGate('NAND',this)">NAND</button>
+    <button class="gate-btn" onclick="selectGate('OR',this)">OR</button>
+    <button class="gate-btn" onclick="selectGate('NOR',this)">NOR</button>
+    <button class="gate-btn" onclick="selectGate('NOT',this)">NOT</button>
+    <button class="gate-btn" onclick="selectGate('XOR',this)">XOR</button>
+    <button class="gate-btn" onclick="selectGate('XNOR',this)">XNOR</button>
+  </div>
+
+  <div class="gate-area">
+    <div class="gate-svg-wrap">
+      <svg id="gateSVG" viewBox="0 0 300 160" width="300" height="160" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+
+    <div class="gate-controls">
+      <div class="input-row">
+        <span class="input-label">ENTR. A</span>
+        <button class="toggle-btn" id="btnA" onclick="toggleInput('A')">—</button>
+        <span id="labelA" style="font-size:11px;letter-spacing:2px;color:var(--dim)">N/D</span>
+      </div>
+      <div class="input-row" id="rowB">
+        <span class="input-label">ENTR. B</span>
+        <button class="toggle-btn" id="btnB" onclick="toggleInput('B')">—</button>
+        <span id="labelB" style="font-size:11px;letter-spacing:2px;color:var(--dim)">N/D</span>
+      </div>
+
+      <button class="calc-btn" onclick="calcGate()">▶ CALCULAR SAÍDA</button>
+
+      <div class="result-display">
+        <div class="label">SAÍDA</div>
+        <div class="value vn" id="gateResult">—</div>
+      </div>
+
+      <div class="gate-desc" id="gateDesc">Selecione uma porta e insira os valores.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ PAGE 2: CIRCUITO 1 ============ -->
+<!-- Circuit 1: A,B,C inputs → NOT(A)→AND(NOT_A,B)→OR(AND_out, C) -->
+<div class="page" id="page1">
+  <div class="sec-title">CIRCUITO 1 — NOT · AND · OR</div>
+
+  <div class="circuit-wrap">
+    <div class="circuit-title">TOPOLOGIA: NOT(A) → AND(NOT_A, B) → OR(AND_out, C)</div>
+
+    <div class="circuit-layout">
+      <div class="circ-inputs">
+        <div class="circ-input-row">
+          <span class="circ-label">A</span>
+          <button class="toggle-btn" id="c1btnA" onclick="toggleC1('A')">—</button>
+          <span id="c1labelA" style="font-size:11px;color:var(--dim)">N/D</span>
+        </div>
+        <div class="circ-input-row">
+          <span class="circ-label">B</span>
+          <button class="toggle-btn" id="c1btnB" onclick="toggleC1('B')">—</button>
+          <span id="c1labelB" style="font-size:11px;color:var(--dim)">N/D</span>
+        </div>
+        <div class="circ-input-row">
+          <span class="circ-label">C</span>
+          <button class="toggle-btn" id="c1btnC" onclick="toggleC1('C')">—</button>
+          <span id="c1labelC" style="font-size:11px;color:var(--dim)">N/D</span>
+        </div>
+      </div>
+
+      <div class="circ-svg">
+        <svg id="c1svg" viewBox="0 0 480 160" width="100%" xmlns="http://www.w3.org/2000/svg" style="max-width:480px;">
+          <!-- Wires A -->
+          <line id="c1wA1" x1="0" y1="40" x2="80" y2="40" class="wire wire-n" stroke-width="3"/>
+          <!-- NOT gate -->
+          <polygon points="80,20 80,60 120,40" fill="none" stroke="white" stroke-width="2.5"/>
+          <circle cx="126" cy="40" r="6" fill="none" stroke="white" stroke-width="2.5"/>
+          <!-- Wire NOT→AND (top input of AND) -->
+          <line id="c1wNotOut" x1="132" y1="40" x2="200" y2="55" class="wire wire-n" stroke-width="3"/>
+
+          <!-- Wire B -->
+          <line id="c1wB" x1="0" y1="80" x2="200" y2="75" class="wire wire-n" stroke-width="3"/>
+
+          <!-- AND gate -->
+          <path d="M200 45 L230 45 A30 30 0 0 1 230 95 L200 95 Z" fill="none" stroke="white" stroke-width="2.5"/>
+
+          <!-- Wire AND→OR -->
+          <line id="c1wAndOut" x1="260" y1="70" x2="330" y2="65" class="wire wire-n" stroke-width="3"/>
+
+          <!-- Wire C -->
+          <line id="c1wC" x1="0" y1="120" x2="330" y2="95" class="wire wire-n" stroke-width="3"/>
+
+          <!-- OR gate -->
+          <path d="M330 50 Q355 70 330 90 Q390 90 400 70 Q390 50 330 50" fill="none" stroke="white" stroke-width="2.5"/>
+
+          <!-- Wire out -->
+          <line id="c1wOut" x1="400" y1="70" x2="480" y2="70" class="wire wire-n" stroke-width="3"/>
+
+          <!-- Labels -->
+          <text x="4" y="36" fill="#5a7a9a" font-size="12" font-family="Share Tech Mono">A</text>
+          <text x="4" y="76" fill="#5a7a9a" font-size="12" font-family="Share Tech Mono">B</text>
+          <text x="4" y="116" fill="#5a7a9a" font-size="12" font-family="Share Tech Mono">C</text>
+          <text x="87" y="30" fill="#aaa" font-size="9" font-family="Share Tech Mono">NOT</text>
+          <text x="211" y="60" fill="#aaa" font-size="9" font-family="Share Tech Mono">AND</text>
+          <text x="349" y="60" fill="#aaa" font-size="9" font-family="Share Tech Mono">OR</text>
+          <text x="462" y="66" fill="#5a7a9a" font-size="12" font-family="Share Tech Mono">S</text>
+        </svg>
+      </div>
+
+      <div class="circ-out">
+        <div class="lbl">SAÍDA S</div>
+        <div class="val vn" id="c1Result">—</div>
+      </div>
+    </div>
+
+    <div class="circ-calc">
+      <button class="calc-btn" style="max-width:220px" onclick="calcC1()">▶ SIMULAR CIRCUITO</button>
+      <span id="c1steps" style="font-size:12px;color:var(--dim);flex:1"></span>
+    </div>
+  </div>
+
+  <!-- truth table c1 -->
+  <div style="overflow-x:auto">
+  <table class="truth-table" id="c1table">
+    <thead><tr><th>A</th><th>B</th><th>C</th><th>NOT(A)</th><th>AND(¬A,B)</th><th>SAÍDA S</th></tr></thead>
+    <tbody id="c1tbody"></tbody>
+  </table>
+  </div>
+</div>
+
+<!-- ============ PAGE 3: CIRCUITO 2 ============ -->
+<!-- Circuit 2: A,B,C → OR(A,B) → XOR(OR_out, C) -->
+<div class="page" id="page2">
+  <div class="sec-title">CIRCUITO 2 — OR · XOR</div>
+
+  <div class="circuit-wrap">
+    <div class="circuit-title">TOPOLOGIA: OR(A, B) → XOR(OR_out, C)</div>
+
+    <div class="circuit-layout">
+      <div class="circ-inputs">
+        <div class="circ-input-row">
+          <span class="circ-label">A</span>
+          <button class="toggle-btn" id="c2btnA" onclick="toggleC2('A')">—</button>
+          <span id="c2labelA" style="font-size:11px;color:var(--dim)">N/D</span>
+        </div>
+        <div class="circ-input-row">
+          <span class="circ-label">B</span>
+          <button class="toggle-btn" id="c2btnB" onclick="toggleC2('B')">—</button>
+          <span id="c2labelB" style="font-size:11px;color:var(--dim)">N/D</span>
+        </div>
+        <div class="circ-input-row">
+          <span class="circ-label">C</span>
+          <button class="toggle-btn" id="c2btnC" onclick="toggleC2('C')">—</button>
+          <span id="c2labelC" style="font-size:11px;color:var(--dim)">N/D</span>
+        </div>
+      </div>
+
+      <div class="circ-svg">
+        <svg id="c2svg" viewBox="0 0 480 160" width="100%" xmlns="http://www.w3.org/2000/svg" style="max-width:480px;">
+          <!-- Wires A, B to OR -->
+          <line id="c2wA" x1="0" y1="50" x2="140" y2="65" class="wire wire-n" stroke-width="3"/>
+          <line id="c2wB" x1="0" y1="90" x2="140" y2="75" class="wire wire-n" stroke-width="3"/>
+          <!-- OR gate -->
+          <path d="M140 50 Q165 70 140 90 Q210 90 220 70 Q210 50 140 50" fill="none" stroke="white" stroke-width="2.5"/>
+          <!-- OR→XOR wire -->
+          <line id="c2wOrOut" x1="220" y1="70" x2="295" y2="70" class="wire wire-n" stroke-width="3"/>
+          <!-- Wire C -->
+          <line id="c2wC" x1="0" y1="120" x2="295" y2="95" class="wire wire-n" stroke-width="3"/>
+          <!-- XOR gate: extra arc + OR body -->
+          <path d="M290 50 Q318 75 290 100" fill="none" stroke="white" stroke-width="2.5"/>
+          <path d="M295 50 Q323 75 295 100 Q365 100 377 75 Q365 50 295 50" fill="none" stroke="white" stroke-width="2.5"/>
+          <!-- Output wire -->
+          <line id="c2wOut" x1="377" y1="75" x2="480" y2="75" class="wire wire-n" stroke-width="3"/>
+
+          <text x="4" y="46" fill="#5a7a9a" font-size="12" font-family="Share Tech Mono">A</text>
+          <text x="4" y="86" fill="#5a7a9a" font-size="12" font-family="Share Tech Mono">B</text>
+          <text x="4" y="116" fill="#5a7a9a" font-size="12" font-family="Share Tech Mono">C</text>
+          <text x="160" y="60" fill="#aaa" font-size="9" font-family="Share Tech Mono">OR</text>
+          <text x="318" y="62" fill="#aaa" font-size="9" font-family="Share Tech Mono">XOR</text>
+          <text x="462" y="71" fill="#5a7a9a" font-size="12" font-family="Share Tech Mono">S</text>
+        </svg>
+      </div>
+
+      <div class="circ-out">
+        <div class="lbl">SAÍDA S</div>
+        <div class="val vn" id="c2Result">—</div>
+      </div>
+    </div>
+
+    <div class="circ-calc">
+      <button class="calc-btn" style="max-width:220px" onclick="calcC2()">▶ SIMULAR CIRCUITO</button>
+      <span id="c2steps" style="font-size:12px;color:var(--dim);flex:1"></span>
+    </div>
+  </div>
+
+  <div style="overflow-x:auto">
+  <table class="truth-table" id="c2table">
+    <thead><tr><th>A</th><th>B</th><th>C</th><th>OR(A,B)</th><th>SAÍDA S = XOR(OR,C)</th></tr></thead>
+    <tbody id="c2tbody"></tbody>
+  </table>
+  </div>
+</div>
+
+<!-- ============ PAGE 4: 7-SEG ============ -->
+<div class="page" id="page3">
+  <div class="sec-title">DISPLAY DE 7 SEGMENTOS</div>
+
+  <div class="circuit-wrap">
+    <div class="circuit-title">CONTROLE DIRETO DOS SEGMENTOS — CLIQUE PARA LIGAR/DESLIGAR</div>
+
+    <!-- Main layout: [inputs a-d LEFT] [display CENTER] -->
+    <div style="display:flex;flex-wrap:wrap;gap:24px;align-items:center;justify-content:center;">
+
+      <!-- LEFT: inputs a, b, c, d -->
+      <div style="display:flex;flex-direction:column;gap:10px;align-items:flex-end;">
+        <div style="font-family:'Orbitron',sans-serif;font-size:10px;letter-spacing:3px;color:var(--dim);margin-bottom:4px;text-align:right;">ENTRADAS</div>
+
+        <div class="circ-input-row" style="justify-content:flex-end;">
+          <span id="sLabel_a" style="font-size:11px;color:var(--dim);min-width:24px;text-align:right;">L</span>
+          <button class="toggle-btn off" id="sBtn_a" onclick="toggleSeg7('a')">0</button>
+          <span class="circ-label" style="color:var(--green);width:18px;text-align:left;">a</span>
+        </div>
+        <div class="circ-input-row" style="justify-content:flex-end;">
+          <span id="sLabel_b" style="font-size:11px;color:var(--dim);min-width:24px;text-align:right;">L</span>
+          <button class="toggle-btn off" id="sBtn_b" onclick="toggleSeg7('b')">0</button>
+          <span class="circ-label" style="color:var(--green);width:18px;text-align:left;">b</span>
+        </div>
+        <div class="circ-input-row" style="justify-content:flex-end;">
+          <span id="sLabel_c" style="font-size:11px;color:var(--dim);min-width:24px;text-align:right;">L</span>
+          <button class="toggle-btn off" id="sBtn_c" onclick="toggleSeg7('c')">0</button>
+          <span class="circ-label" style="color:var(--green);width:18px;text-align:left;">c</span>
+        </div>
+        <div class="circ-input-row" style="justify-content:flex-end;">
+          <span id="sLabel_d" style="font-size:11px;color:var(--dim);min-width:24px;text-align:right;">L</span>
+          <button class="toggle-btn off" id="sBtn_d" onclick="toggleSeg7('d')">0</button>
+          <span class="circ-label" style="color:var(--green);width:18px;text-align:left;">d</span>
+        </div>
+      </div>
+
+      <!-- CENTER: display + bottom outputs e,f,g -->
+      <div style="display:flex;flex-direction:column;align-items:center;gap:0;">
+
+        <!-- Wires a-d connecting to display (visual lines) -->
+        <div style="position:relative;">
+          <div class="seg-svg-container" style="position:relative;">
+            <!-- Label A top -->
+            <div style="text-align:center;font-family:'Orbitron',sans-serif;font-size:10px;letter-spacing:2px;color:var(--dim);margin-bottom:4px;">A</div>
+            <svg viewBox="0 0 80 120" width="140" height="210" xmlns="http://www.w3.org/2000/svg">
+              <rect id="seg_A" class="seg off" x="12" y="4"   width="56" height="10" rx="3"/>
+              <rect id="seg_B" class="seg off" x="66" y="8"   width="10" height="52" rx="3"/>
+              <rect id="seg_C" class="seg off" x="66" y="64"  width="10" height="52" rx="3"/>
+              <rect id="seg_D" class="seg off" x="12" y="108" width="56" height="10" rx="3"/>
+              <rect id="seg_E" class="seg off" x="4"  y="64"  width="10" height="52" rx="3"/>
+              <rect id="seg_F" class="seg off" x="4"  y="8"   width="10" height="52" rx="3"/>
+              <rect id="seg_G" class="seg off" x="12" y="56"  width="56" height="10" rx="3"/>
+            </svg>
+          </div>
+
+          <!-- Bottom toggles E F G -->
+          <div style="display:flex;justify-content:space-around;padding:0 4px;margin-top:8px;gap:8px;">
+            <div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+              <div style="width:2px;height:14px;background:var(--dim);"></div>
+              <span style="font-family:'Orbitron',sans-serif;font-size:10px;letter-spacing:2px;color:var(--green);">e</span>
+              <button class="toggle-btn off" id="sBtn_e" onclick="toggleSeg7('e')">0</button>
+              <span id="sLabel_e" style="font-size:10px;color:#6688ff;">L</span>
+            </div>
+            <div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+              <div style="width:2px;height:14px;background:var(--dim);"></div>
+              <span style="font-family:'Orbitron',sans-serif;font-size:10px;letter-spacing:2px;color:var(--green);">f</span>
+              <button class="toggle-btn off" id="sBtn_f" onclick="toggleSeg7('f')">0</button>
+              <span id="sLabel_f" style="font-size:10px;color:#6688ff;">L</span>
+            </div>
+            <div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+              <div style="width:2px;height:14px;background:var(--dim);"></div>
+              <span style="font-family:'Orbitron',sans-serif;font-size:10px;letter-spacing:2px;color:var(--green);">g</span>
+              <button class="toggle-btn off" id="sBtn_g" onclick="toggleSeg7('g')">0</button>
+              <span id="sLabel_g" style="font-size:10px;color:#6688ff;">L</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: digit result -->
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <div style="font-family:'Orbitron',sans-serif;font-size:10px;letter-spacing:3px;color:var(--dim);">DÍGITO</div>
+        <div id="sDigit" style="font-family:'Orbitron',sans-serif;font-size:48px;font-weight:900;color:var(--dim);text-shadow:none;min-width:60px;text-align:center;">—</div>
+        <div id="sDigitNote" style="font-size:10px;color:var(--dim);letter-spacing:1px;text-align:center;"></div>
+      </div>
+
+    </div>
+
+    <!-- Segment status bar -->
+    <div style="margin-top:20px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;">
+      <div style="font-family:'Orbitron',sans-serif;font-size:10px;letter-spacing:3px;color:var(--dim);width:100%;text-align:center;margin-bottom:4px;">ESTADO DOS SEGMENTOS</div>
+      <div class="seg-out-item"><div class="name">A</div><div class="val v0" id="segSt_A">0</div></div>
+      <div class="seg-out-item"><div class="name">B</div><div class="val v0" id="segSt_B">0</div></div>
+      <div class="seg-out-item"><div class="name">C</div><div class="val v0" id="segSt_C">0</div></div>
+      <div class="seg-out-item"><div class="name">D</div><div class="val v0" id="segSt_D">0</div></div>
+      <div class="seg-out-item"><div class="name">E</div><div class="val v0" id="segSt_E">0</div></div>
+      <div class="seg-out-item"><div class="name">F</div><div class="val v0" id="segSt_F">0</div></div>
+      <div class="seg-out-item"><div class="name">G</div><div class="val v0" id="segSt_G">0</div></div>
+    </div>
+
+  </div>
+
+  <div style="overflow-x:auto;margin-top:20px;">
+  <table class="truth-table">
+    <thead>
+      <tr>
+        <th>DÍGITO</th><th>a</th><th>b</th><th>c</th><th>d</th>
+        <th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th><th>G</th>
+      </tr>
+    </thead>
+    <tbody id="segTbody"></tbody>
+  </table>
+  </div>
+</div>
+
+<script>
+// ============ TABS ============
+function goTab(i){
+  document.querySelectorAll('.tab').forEach((t,j)=>t.classList.toggle('active',i===j));
+  document.querySelectorAll('.page').forEach((p,j)=>p.classList.toggle('active',i===j));
+}
+
+// ============ GATE STATE ============
+let gateType = 'AND';
+let inA = null, inB = null;
+
+const gateDescriptions = {
+  AND:  'Saída = 1 somente quando AMBAS as entradas são 1.',
+  NAND: 'Inverso do AND. Saída = 0 somente quando ambas as entradas são 1.',
+  OR:   'Saída = 1 quando PELO MENOS UMA entrada é 1.',
+  NOR:  'Inverso do OR. Saída = 1 somente quando ambas as entradas são 0.',
+  NOT:  'Inverte a entrada. Saída = 1 quando entrada = 0, e vice-versa.',
+  XOR:  'Ou-exclusivo. Saída = 1 quando as entradas são DIFERENTES.',
+  XNOR: 'Inverso do XOR. Saída = 1 quando as entradas são IGUAIS.'
+};
+
+function selectGate(type, btn){
+  gateType = type;
+  document.querySelectorAll('.gate-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  inA = null; inB = null;
+  resetToggle('btnA','labelA');
+  resetToggle('btnB','labelB');
+  document.getElementById('rowB').style.opacity = type==='NOT' ? '0.3' : '1';
+  document.getElementById('gateResult').className = 'value vn';
+  document.getElementById('gateResult').textContent = '—';
+  document.getElementById('gateDesc').textContent = gateDescriptions[type] || '';
+  drawGate(type);
+}
+
+function resetToggle(btnId, lblId){
+  const btn = document.getElementById(btnId);
+  btn.textContent = '—';
+  btn.className = 'toggle-btn';
+  document.getElementById(lblId).textContent = 'N/D';
+  document.getElementById(lblId).style.color = 'var(--dim)';
+}
+
+function toggleInput(which){
+  if(which==='B' && gateType==='NOT') return;
+  const cur = which==='A' ? inA : inB;
+  const next = cur === null ? 0 : (cur === 0 ? 1 : 0);
+  if(which==='A') inA=next; else inB=next;
+  updateToggleBtn(which==='A'?'btnA':'btnB', which==='A'?'labelA':'labelB', next);
+}
+
+function updateToggleBtn(btnId, lblId, val){
+  const btn = document.getElementById(btnId);
+  btn.textContent = val;
+  btn.className = 'toggle-btn ' + (val===1?'on':'off');
+  const lbl = document.getElementById(lblId);
+  lbl.textContent = val===1 ? 'H (ALTO)' : 'L (BAIXO)';
+  lbl.style.color = val===1 ? 'var(--high)' : '#6688ff';
+}
+
+function calcGate(){
+  if(inA === null){ alert('Defina a Entrada A!'); return; }
+  if(gateType !== 'NOT' && inB === null){ alert('Defina a Entrada B!'); return; }
+  let s;
+  switch(gateType){
+    case 'AND':  s = inA & inB; break;
+    case 'NAND': s = ~(inA & inB)&1; break;
+    case 'OR':   s = inA | inB; break;
+    case 'NOR':  s = ~(inA | inB)&1; break;
+    case 'NOT':  s = inA^1; break;
+    case 'XOR':  s = inA ^ inB; break;
+    case 'XNOR': s = ~(inA^inB)&1; break;
+  }
+  const el = document.getElementById('gateResult');
+  el.textContent = s;
+  el.className = 'value ' + (s?'v1':'v0');
+  updateGateSVGWires(inA, inB, s);
+}
+
+function updateGateSVGWires(a, b, s){
+  const svg = document.getElementById('gateSVG');
+  const wA = svg.querySelector('#gw_a');
+  const wB = svg.querySelector('#gw_b');
+  const wS = svg.querySelector('#gw_s');
+  if(wA) wA.setAttribute('stroke', a ? '#ff4444' : '#4466ff');
+  if(wB && b!==null) wB.setAttribute('stroke', b ? '#ff4444' : '#4466ff');
+  if(wS) wS.setAttribute('stroke', s ? '#ff4444' : '#4466ff');
+}
+
+function drawGate(type){
+  const svg = document.getElementById('gateSVG');
+  const isNot = type === 'NOT';
+  let paths = '';
+  let bubble = '';
+  let wires = '';
+
+  const wCol = '#3a4a6a';
+
+  if(!isNot){
+    wires += `<line id="gw_a" x1="20" y1="65" x2="100" y2="75" stroke="${wCol}" stroke-width="3" stroke-linecap="round"/>`;
+    wires += `<line id="gw_b" x1="20" y1="95" x2="100" y2="85" stroke="${wCol}" stroke-width="3" stroke-linecap="round"/>`;
+    wires += `<text x="24" y="62" fill="#5a7a9a" font-size="11" font-family="Share Tech Mono">A</text>`;
+    wires += `<text x="24" y="106" fill="#5a7a9a" font-size="11" font-family="Share Tech Mono">B</text>`;
+  } else {
+    wires += `<line id="gw_a" x1="30" y1="80" x2="100" y2="80" stroke="${wCol}" stroke-width="3" stroke-linecap="round"/>`;
+    wires += `<text x="34" y="76" fill="#5a7a9a" font-size="11" font-family="Share Tech Mono">A</text>`;
+  }
+
+  if(type==='AND'||type==='NAND'){
+    paths = `<path d="M100 50 L150 50 A30 30 0 0 1 150 110 L100 110 Z" fill="none" stroke="white" stroke-width="2.5"/>`;
+    wires += `<line id="gw_s" x1="${type==='NAND'?196:180}" y1="80" x2="270" y2="80" stroke="${wCol}" stroke-width="3" stroke-linecap="round"/>`;
+    if(type==='NAND') bubble = `<circle cx="190" cy="80" r="6" fill="none" stroke="white" stroke-width="2.5"/>`;
+  }
+
+  if(type==='OR'||type==='NOR'){
+    paths = `<path d="M100 50 Q130 80 100 110 Q170 110 182 80 Q170 50 100 50" fill="none" stroke="white" stroke-width="2.5"/>`;
+    wires += `<line id="gw_s" x1="${type==='NOR'?204:190}" y1="80" x2="270" y2="80" stroke="${wCol}" stroke-width="3" stroke-linecap="round"/>`;
+    if(type==='NOR') bubble = `<circle cx="198" cy="80" r="6" fill="none" stroke="white" stroke-width="2.5"/>`;
+  }
+
+  if(type==='XOR'||type==='XNOR'){
+    paths = `
+      <path d="M95 50 Q125 80 95 110" fill="none" stroke="white" stroke-width="2.5"/>
+      <path d="M100 50 Q130 80 100 110 Q170 110 182 80 Q170 50 100 50" fill="none" stroke="white" stroke-width="2.5"/>
+    `;
+    wires += `<line id="gw_s" x1="${type==='XNOR'?204:190}" y1="80" x2="270" y2="80" stroke="${wCol}" stroke-width="3" stroke-linecap="round"/>`;
+    if(type==='XNOR') bubble = `<circle cx="198" cy="80" r="6" fill="none" stroke="white" stroke-width="2.5"/>`;
+  }
+
+  if(type==='NOT'){
+    paths = `<polygon points="100,50 100,110 158,80" fill="none" stroke="white" stroke-width="2.5"/>`;
+    bubble = `<circle cx="165" cy="80" r="7" fill="none" stroke="white" stroke-width="2.5"/>`;
+    wires += `<line id="gw_s" x1="172" y1="80" x2="270" y2="80" stroke="${wCol}" stroke-width="3" stroke-linecap="round"/>`;
+  }
+
+  const typeLabel = `<text x="140" y="140" text-anchor="middle" fill="#3a4a6a" font-size="11" font-family="Orbitron, sans-serif" letter-spacing="3">${type}</text>`;
+  const sLabel = `<text x="258" y="76" fill="#5a7a9a" font-size="11" font-family="Share Tech Mono">S</text>`;
+
+  svg.innerHTML = wires + paths + bubble + typeLabel + sLabel;
+}
+
+// ============ CIRCUIT 1 ============
+let c1 = {A:null, B:null, C:null};
+
+function toggleC1(inp){
+  const cur = c1[inp];
+  c1[inp] = cur===null ? 0 : (cur===0?1:0);
+  updateToggleFull('c1btn'+inp, 'c1label'+inp, c1[inp]);
+}
+
+function updateToggleFull(btnId, lblId, val){
+  const btn = document.getElementById(btnId);
+  btn.textContent = val;
+  btn.className = 'toggle-btn ' + (val===1?'on':'off');
+  const lbl = document.getElementById(lblId);
+  lbl.textContent = val===1 ? 'H' : 'L';
+  lbl.style.color = val===1 ? 'var(--high)' : '#6688ff';
+}
+
+function setWire(id, val){
+  const el = document.getElementById(id);
+  if(!el) return;
+  el.className.baseVal = ''; // clear
+  if(val===1) el.setAttribute('stroke','#ff4444');
+  else if(val===0) el.setAttribute('stroke','#4466ff');
+  else el.setAttribute('stroke','#3a4a6a');
+}
+
+function calcC1(){
+  if(c1.A===null||c1.B===null||c1.C===null){ alert('Defina todas as entradas A, B e C!'); return; }
+  const notA = c1.A^1;
+  const andOut = notA & c1.B;
+  const s = andOut | c1.C;
+
+  document.getElementById('c1steps').textContent =
+    `NOT(A=${c1.A})=${notA}  →  AND(${notA},${c1.B})=${andOut}  →  OR(${andOut},${c1.C})=${s}`;
+
+  const res = document.getElementById('c1Result');
+  res.textContent = s;
+  res.className = 'val ' + (s?'v1':'v0');
+
+  setWire('c1wA1', c1.A);
+  setWire('c1wNotOut', notA);
+  setWire('c1wB', c1.B);
+  setWire('c1wAndOut', andOut);
+  setWire('c1wC', c1.C);
+  setWire('c1wOut', s);
+
+  buildC1Table(c1.A, c1.B, c1.C);
+}
+
+function buildC1Table(curA, curB, curC){
+  const tbody = document.getElementById('c1tbody');
+  tbody.innerHTML = '';
+  for(let a=0;a<=1;a++) for(let b=0;b<=1;b++) for(let cc=0;cc<=1;cc++){
+    const na=a^1, an=na&b, s=an|cc;
+    const tr = document.createElement('tr');
+    if(a===curA&&b===curB&&cc===curC) tr.className='current-row';
+    tr.innerHTML=`<td>${a}</td><td>${b}</td><td>${cc}</td><td>${na}</td><td>${an}</td><td>${s}</td>`;
+    tbody.appendChild(tr);
+  }
+}
+
+// ============ CIRCUIT 2 ============
+let c2 = {A:null, B:null, C:null};
+
+function toggleC2(inp){
+  const cur = c2[inp];
+  c2[inp] = cur===null ? 0 : (cur===0?1:0);
+  updateToggleFull('c2btn'+inp, 'c2label'+inp, c2[inp]);
+}
+
+function calcC2(){
+  if(c2.A===null||c2.B===null||c2.C===null){ alert('Defina todas as entradas A, B e C!'); return; }
+  if(c2.A===null||c2.B===null){ alert('Defina as entradas A e B!'); return; }
+  const s = c2.A ^ c2.B;
+
+  document.getElementById('c2steps').textContent =
+    `XOR(A=${c2.A}, B=${c2.B}) = ${s}`;
+
+  const res = document.getElementById('c2Result');
+  res.textContent = s;
+  res.className = 'val ' + (s?'v1':'v0');
+
+  setWire('c2wA', c2.A);
+  setWire('c2wB', c2.B);
+  setWire('c2wOut', s);
+
+  buildC2Table(c2.A, c2.B);
+}
+
+function buildC2Table(curA, curB){
+  const tbody = document.getElementById('c2tbody');
+  tbody.innerHTML = '';
+  for(let a=0;a<=1;a++) for(let b=0;b<=1;b++){
+    const s=a^b;
+    const tr = document.createElement('tr');
+    if(a===curA&&b===curB) tr.className='current-row';
+    tr.innerHTML=`<td>${a}</td><td>${b}</td><td>${s}</td>`;
+    tbody.appendChild(tr);
+  }
+}
+
+// ============ 7-SEG ============
+// a,b,c,d → segmentos A,B,C,D  |  e,f,g → segmentos E,F,G
+// Cada input controla diretamente seu segmento no display
+
+// Mapeamento input → segmento SVG
+const inputToSeg = { a:'A', b:'B', c:'C', d:'D', e:'E', f:'F', g:'G' };
+
+let seg7 = {a:0, b:0, c:0, d:0, e:0, f:0, g:0};
+
+// BCD lookup para identificar o dígito (apenas para referência)
+const segTable7 = [
+  [1,1,1,1,1,1,0], // 0: A B C D E F
+  [0,1,1,0,0,0,0], // 1: B C
+  [1,1,0,1,1,0,1], // 2: A B D E G
+  [1,1,1,1,0,0,1], // 3: A B C D G
+  [0,1,1,0,0,1,1], // 4: B C F G
+  [1,0,1,1,0,1,1], // 5: A C D F G
+  [1,0,1,1,1,1,1], // 6: A C D E F G
+  [1,1,1,0,0,0,0], // 7: A B C
+  [1,1,1,1,1,1,1], // 8: todos
+  [1,1,1,1,0,1,1], // 9: A B C D F G
+];
+
+function toggleSeg7(inp){
+  seg7[inp] = seg7[inp]===0 ? 1 : 0;
+  const v = seg7[inp];
+
+  const btn = document.getElementById('sBtn_'+inp);
+  btn.textContent = v;
+  btn.className = 'toggle-btn ' + (v===1?'on':'off');
+
+  const lbl = document.getElementById('sLabel_'+inp);
+  lbl.textContent = v===1 ? 'H' : 'L';
+  lbl.style.color = v===1 ? 'var(--high)' : '#6688ff';
+
+  // acende/apaga o segmento SVG correspondente
+  const segName = inputToSeg[inp];
+  document.getElementById('seg_'+segName).setAttribute('class', 'seg ' + (v ? 'on' : 'off'));
+
+  // atualiza status bar
+  const st = document.getElementById('segSt_'+segName);
+  st.textContent = v;
+  st.className = 'val ' + (v ? 'v1' : 'v0');
+
+  updateDigit7();
+}
+
+function updateDigit7(){
+  // estado atual de todos os segmentos A-G
+  const state = [seg7.a, seg7.b, seg7.c, seg7.d, seg7.e, seg7.f, seg7.g];
+
+  // tenta identificar o dígito
+  let found = -1;
+  segTable7.forEach((ref, i) => {
+    if(ref.every((v,j) => v === state[j])) found = i;
+  });
+
+  const dig = document.getElementById('sDigit');
+  const note = document.getElementById('sDigitNote');
+
+  if(found >= 0){
+    dig.textContent = found;
+    dig.style.color = 'var(--accent)';
+    dig.style.textShadow = '0 0 20px var(--accent)';
+    note.textContent = `Segmentos: ${state.map((v,i)=>'ABCDEFG'[i]+'='+v).join(' ')}`;
+  } else {
+    dig.textContent = '?';
+    dig.style.color = 'var(--accent2)';
+    dig.style.textShadow = '0 0 10px var(--accent2)';
+    note.textContent = 'Combinação não reconhecida';
+  }
+
+  buildSegTable(found);
+}
+
+function buildSegTable(activeDec){
+  const tbody = document.getElementById('segTbody');
+  if(!tbody) return;
+  tbody.innerHTML='';
+  segTable7.forEach((s,i)=>{
+    const a=(i>>3)&1, b=(i>>2)&1, c=(i>>1)&1, d=i&1;
+    const tr=document.createElement('tr');
+    if(i===activeDec) tr.className='current-row';
+    tr.innerHTML=`<td>${i}</td><td>${a}</td><td>${b}</td><td>${c}</td><td>${d}</td>${s.map(v=>`<td>${v}</td>`).join('')}`;
+    tbody.appendChild(tr);
+  });
+}
+
+// init
+updateDigit7();
+
+// ============ INIT ============
+drawGate('AND');
+document.getElementById('gateDesc').textContent = gateDescriptions['AND'];
+document.getElementById('rowB').style.opacity = '1';
+buildC1Table(-1,-1,-1);
+buildC2Table(-1,-1);
+</script>
+</body>
+</html>
